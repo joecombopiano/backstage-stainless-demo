@@ -39,3 +39,154 @@ spec:
     message ExampleMessage {
       string example = 1;
     };
+---
+# https://backstage.io/docs/features/software-catalog/descriptor-format#kind-api
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: userApi
+  description: User REST API 
+spec:
+  type: openapi
+  lifecycle: experimental
+  owner: guests
+  system: examples
+  definition: |
+    openapi: 3.0.0
+    info:
+      title: Example User API
+      version: 1.0.0
+      description: A simple example API for managing users
+    servers:
+      - url: http://localhost:3000/api
+        description: Local development server
+    paths:
+      /users:
+        get:
+          operationId: listUsers
+          summary: List all users
+          description: Retrieve a list of all users
+          responses:
+            '200':
+              description: Successful response
+              content:
+                application/json:
+                  schema:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+        post:
+          operationId: createUser
+          summary: Create a new user
+          description: Create a new user in the system
+          requestBody:
+            required: true
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/UserInput'
+          responses:
+            '201':
+              description: User created successfully
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/User'
+            '400':
+              description: Bad request
+      /users/{id}:
+        get:
+          operationId: getUserById
+          summary: Get user by ID
+          description: Retrieve a specific user by their ID
+          parameters:
+            - name: id
+              in: path
+              required: true
+              schema:
+                type: string
+          responses:
+            '200':
+              description: Successful response
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/User'
+            '404':
+              description: User not found
+        put:
+          operationId: updateUser
+          summary: Update a user
+          description: Update an existing user
+          parameters:
+            - name: id
+              in: path
+              required: true
+              schema:
+                type: string
+          requestBody:
+            required: true
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/UserInput'
+          responses:
+            '200':
+              description: User updated successfully
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/User'
+            '404':
+              description: User not found
+        delete:
+          operationId: deleteUser
+          summary: Delete a user
+          description: Delete a user from the system
+          parameters:
+            - name: id
+              in: path
+              required: true
+              schema:
+                type: string
+          responses:
+            '204':
+              description: User deleted successfully
+            '404':
+              description: User not found
+    components:
+      schemas:
+        User:
+          type: object
+          properties:
+            id:
+              type: string
+              description: Unique identifier for the user
+            name:
+              type: string
+              description: User's full name
+            email:
+              type: string
+              format: email
+              description: User's email address
+            createdAt:
+              type: string
+              format: date-time
+              description: Timestamp when the user was created
+          required:
+            - id
+            - name
+            - email
+        UserInput:
+          type: object
+          properties:
+            name:
+              type: string
+              description: User's full name
+            email:
+              type: string
+              format: email
+              description: User's email address
+          required:
+            - name
+            - email

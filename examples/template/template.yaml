@@ -1,88 +1,116 @@
 apiVersion: scaffolder.backstage.io/v1beta3
-# https://backstage.io/docs/features/software-catalog/descriptor-format#kind-template
 kind: Template
 metadata:
-  name: example-nodejs-template
-  title: Example Node.js Template
-  description: An example template for the scaffolder that creates a simple Node.js service
+  name: service-from-openapi
+  title: Generate Node Service (API First)
+  description: Scaffold a Node service from an existing API entity
 spec:
-  owner: user:guest
+  owner: team-platform
   type: service
 
-  # These parameters are used to generate the input form in the frontend, and are
-  # used to gather input data for the execution of the template.
   parameters:
-    - title: Fill in some steps
-      required:
-        - name
+    - title: Choose API
+      required: [apiRef, repoName]
       properties:
-        name:
-          title: Name
+        apiRef:
+          title: API
+          description: API entity that owns the OpenAPI spec
           type: string
-          description: Unique name of the component
-          ui:autofocus: true
+          ui:field: EntityPicker
           ui:options:
-            rows: 5
-    - title: Choose a location
-      required:
-        - repoUrl
+            catalogFilter:
+              - kind: Api
+        repoName:
+          title: Repository name
+          type: string
+    - title: SDK Info
+      required: [token]
       properties:
-        repoUrl:
-          title: Repository Location
+        token:
+          title: Token for Stainless
+          description: Token for Stainless
           type: string
-          ui:field: RepoUrlPicker
-          ui:options:
-            allowedHosts:
-              - github.com
-
-  # These steps are executed in the scaffolder backend, using data that we gathered
-  # via the parameters above.
+    - title: Choose SDK Languages
+      required: [languages]
+      properties:
+        languages:
+          title: Languages to generate SDK for
+          description: Select one or more languages for SDK generation
+          type: array
+          items:
+            type: string
+            enum:
+              - python
+              - java
+              - typescript
+              - go
+          uniqueItems: true
+          ui:widget: checkboxes
   steps:
-    # Each step executes an action, in this case one templates files into the working directory.
+    - id: create-stainless-project
+      name: Create Stainless project
+      action: stainless:create-project
+      input:
+        apiRef: ${{ parameters.apiRef }}
+        projectName: ${{ parameters.repoName }}
+        token: ${{ parameters.token }}
     - id: fetch-base
-      name: Fetch Base
+      name: Fetch service skeleton
       action: fetch:template
       input:
-        url: ./content
+        url: ./skeleton
         values:
-          name: ${{ parameters.name }}
+          name: ${{ parameters.repoName }}
+          apiRef: ${{ parameters.apiRef }}
 
-    # This step publishes the contents of the working directory to GitHub.
-    # If you or your organization prefer another default branch name over 'main'
-    # you can change that here.
-    - id: publish
-      name: Publish
-      action: publish:github
+    - id: generate-from-openapi
+      name: Generate stubs from OpenAPI
+      action: generate:node
       input:
-        description: This is ${{ parameters.name }}
-        repoUrl: ${{ parameters.repoUrl }}
-        defaultBranch: 'main'
+        apiRef: ${{ parameters.apiRef }}
 
-    # The final step is to register our new component in the catalog.
+    - id: publish
+      name: Publish to GitHub
+      action: publish:github
+      defaultBranch: main
+      input:
+        repoUrl: github.com?owner=combo-consulting&repo=${{ parameters.repoName }}
+      
     - id: register
-      name: Register
+      name: Register catalog-info
       action: catalog:register
       input:
-        repoContentsUrl: ${{ steps['publish'].output.repoContentsUrl }}
-        catalogInfoPath: '/catalog-info.yaml'
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
 
-    # Let's notify the user that the template has completed using the Notification action
-    - id: notify
-      name: Notify
-      action: notification:send
+    # Fetch SDK template for each language
+    - id: fetch-sdk-template
+      name: Fetch SDK Template for ${{ each.value }}
+      each: ${{ parameters.languages }}
+      action: fetch:template
       input:
-        recipients: entity
-        entityRefs:
-          - user:default/guest
-        title: 'Template executed'
-        info: 'Your template has been executed'
-        severity: 'normal'
+        url: ./sdk-skeleton
+        targetPath: ./sdk-${{ each.value }}
+        values:
+          language: ${{ each.value }}
+          serviceName: ${{ parameters.repoName }}
+          apiRef: ${{ parameters.apiRef }}
 
-  # Outputs are displayed to the user after a successful execution of the template.
-  output:
-    links:
-      - title: Repository
-        url: ${{ steps['publish'].output.remoteUrl }}
-      - title: Open in catalog
-        icon: catalog
-        entityRef: ${{ steps['register'].output.entityRef }}
+    # Publish each SDK to GitHub
+    - id: publish-sdks
+      name: Publish ${{ each.value }} SDK to GitHub
+      each: ${{ parameters.languages }}
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=combo-consulting&repo=${{ parameters.repoName }}-sdk-${{ each.value }}
+        sourcePath: ./sdk-${{ each.value }}
+        defaultBranch: main
+    
+    # Register each SDK in the catalog
+    - id: register-sdks
+      name: Register ${{ each.value }} SDK in Catalog
+      each: ${{ parameters.languages }}
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish-sdks'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml

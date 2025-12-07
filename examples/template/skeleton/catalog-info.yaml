@@ -2,7 +2,11 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: ${{ values.name | dump }}
+  description: Service generated from OpenAPI specification
 spec:
   type: service
   owner: user:guest
   lifecycle: experimental
+  providesApis:
+    - ${{ values.apiRef | dump }}
+

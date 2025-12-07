@@ -1,0 +1,85 @@
+name: Build SDKs for pull request
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - closed
+
+concurrency:
+  group: {% raw %}${{ github.workflow }}-${{ github.event.pull_request.number }}{% endraw %}
+  cancel-in-progress: true
+
+env:
+  # Stainless organization name.
+  STAINLESS_ORG: acme-joecombopiano
+
+  # Stainless project name.
+  STAINLESS_PROJECT: test-user-service
+
+  # Path to your OpenAPI spec.
+  OAS_PATH: ./openapi.yaml
+
+  # Path to your Stainless config. Optional; only provide this if you prefer
+  # to maintain the ground truth Stainless config in your own repo.
+  CONFIG_PATH: ./stainless.yml
+
+  STAINLESS_API_KEY:  {% raw %}${{ secrets.STAINLESS_API_KEY }} {% endraw %}
+
+  # When to fail the job based on build conclusion.
+  # Options: "never" | "note" | "warning" | "error" | "fatal".
+  FAIL_ON: error
+
+jobs:
+  preview:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Run preview builds
+        uses: stainless-api/upload-openapi-spec-action/preview@v1
+        with:
+          org: {% raw %}${{ env.STAINLESS_ORG }}{% endraw %}
+          project: {% raw %}${{ env.STAINLESS_PROJECT }}{% endraw %}
+          oas_path: {% raw %}${{ env.OAS_PATH }}{% endraw %}
+          config_path: {% raw %}${{ env.CONFIG_PATH }}{% endraw %}
+          fail_on: {% raw %}${{ env.FAIL_ON }}{% endraw %}
+          
+
+  merge:
+    if: github.event.action == 'closed' && github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      # Note that this only merges in changes that happened on the last build on
+      # preview/${{ github.head_ref }}. It's possible that there are OAS/config
+      # changes that haven't been built, if the preview-sdk job didn't finish
+      # before this step starts. In theory we want to wait for all builds
+      # against preview/${{ github.head_ref }} to complete, but assuming that
+      # the preview-sdk job happens before the PR merge, it should be fine.
+      - name: Run merge build
+        uses: stainless-api/upload-openapi-spec-action/merge@v1
+        with:
+          org: {% raw %}${{ env.STAINLESS_ORG }}{% endraw %}
+          project: {% raw %}${{ env.STAINLESS_PROJECT }}{% endraw %}
+          oas_path: {% raw %}${{ env.OAS_PATH }}{% endraw %}
+          config_path: {% raw %}${{ env.CONFIG_PATH }}{% endraw %}
+          fail_on: {% raw %}${{ env.FAIL_ON }}{% endraw %}

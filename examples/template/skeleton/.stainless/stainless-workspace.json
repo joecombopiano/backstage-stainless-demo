@@ -1,0 +1,16 @@
+{
+  "project": "${{ values.name }}",
+  "openapi_spec": "../openapi.yaml",
+  "stainless_config": "../stainless.yml",
+  "targets": {
+    "typescript": {
+      "output_path": "../sdks/${{ values.name }}-typescript"
+    },
+    "java": {
+      "output_path": "../sdks/${{ values.name }}-java"
+    },
+    "python": {
+      "output_path": "../sdks/${{ values.name }}-python"
+    }
+  }
+}
