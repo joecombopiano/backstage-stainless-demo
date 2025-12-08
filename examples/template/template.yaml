@@ -23,6 +23,9 @@ spec:
         repoName:
           title: Repository name
           type: string
+        systemName:
+          title: System name
+          type: string
     - title: SDK Info
       required: [token]
       properties:
@@ -54,6 +57,7 @@ spec:
         apiRef: ${{ parameters.apiRef }}
         projectName: ${{ parameters.repoName }}
         token: ${{ parameters.token }}
+
     - id: fetch-base
       name: Fetch service skeleton
       action: fetch:template
@@ -62,6 +66,7 @@ spec:
         values:
           name: ${{ parameters.repoName }}
           apiRef: ${{ parameters.apiRef }}
+          systemName: ${{ parameters.systemName }}
 
     - id: generate-from-openapi
       name: Generate stubs from OpenAPI
@@ -85,20 +90,21 @@ spec:
 
     # Fetch SDK template for each language
     - id: fetch-sdk-template
-      name: Fetch SDK Template for ${{ each.value }}
+      name: Fetch SDK Templates
       each: ${{ parameters.languages }}
       action: fetch:template
       input:
-        url: ./sdk-skeleton
+        url: ./sdk_skeleton
         targetPath: ./sdk-${{ each.value }}
         values:
           language: ${{ each.value }}
           serviceName: ${{ parameters.repoName }}
           apiRef: ${{ parameters.apiRef }}
+          systemName: ${{ parameters.systemName }}
 
     # Publish each SDK to GitHub
     - id: publish-sdks
-      name: Publish ${{ each.value }} SDK to GitHub
+      name: Publish each SDK to GitHub
       each: ${{ parameters.languages }}
       action: publish:github
       input:
@@ -108,9 +114,9 @@ spec:
     
     # Register each SDK in the catalog
     - id: register-sdks
-      name: Register ${{ each.value }} SDK in Catalog
-      each: ${{ parameters.languages }}
+      name: Register each SDK in the catalog
+      each: ${{ steps['publish-sdks'].output.repoContentsUrl }}
       action: catalog:register
       input:
-        repoContentsUrl: ${{ steps['publish-sdks'].output.repoContentsUrl }}
+        repoContentsUrl: ${{ each.value }}
         catalogInfoPath: /catalog-info.yaml

@@ -9,4 +9,12 @@ spec:
   lifecycle: experimental
   providesApis:
     - ${{ values.apiRef | dump }}
-
+  system: ${{ values.systemName }}
+--- 
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: ${{ values.systemName }}
+  description: System for ${{ values.name | dump }}
+spec:
+  owner: user:guest

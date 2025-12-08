@@ -7,7 +7,9 @@ spec:
   type: service
   owner: user:guest
   lifecycle: production
+  system: ${{ values.systemName }}
   consumesApis:
     - ${{ values.apiRef | dump }}
   dependsOn:
     - component:default/${{ values.serviceName }}
+  

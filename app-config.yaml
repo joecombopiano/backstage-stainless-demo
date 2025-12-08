@@ -76,7 +76,7 @@ catalog:
     entityFilename: catalog-info.yaml
     pullRequestBranchName: backstage-integration
   rules:
-    - allow: [Component, System, API, Resource, Location]
+    - allow: [Component, System, API, Resource, Location, Domain]
   locations:
    
  # Local example data, file locations are relative to the backend process, typically `packages/backend`
@@ -88,6 +88,11 @@ catalog:
       target: ../../examples/template/template.yaml
       rules:
         - allow: [Template]
+        
+    - type: url
+      target: https://github.com/backstage/backstage/blob/master/packages/catalog-model/examples/all.yaml
+      rules:
+        - allow: [Component, System, API, Resource, Location, Domain, Group, User]
 
     # Local example organizational data
     - type: file
